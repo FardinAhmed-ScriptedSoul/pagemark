@@ -1,0 +1,23 @@
+# File handling and privacy
+
+Pagemark handles uploaded PDFs as private, untrusted input.
+
+## Processing
+
+- PDFs, intermediate page renders, and generated Markdown are stored on a private data volume, outside static web assets.
+- Internal file names are random; the submitted filename is display metadata only and is never used as a storage path.
+- The API and worker do not execute PDF scripts or follow links embedded in a document.
+- Text extraction and OCR run locally in the application containers.
+- Vision analysis is disabled by default. If an external vision provider is configured and the user opts in, page images may be sent to that named provider. The UI must explain what data is sent before consent. Do not send real user documents through a provider's free tier.
+- Logs must not include document contents, extracted text, passwords, or raw filenames.
+
+## Ownership and deletion
+
+- A random owner token is held in an HttpOnly, SameSite cookie; only a cryptographic hash is stored server-side. Every upload/job operation checks ownership.
+- Default retention is 24 hours for original PDFs and Markdown results. Temporary renders should be deleted as soon as they are no longer needed.
+- The user can request immediate deletion. Cleanup also removes abandoned uploads and expired jobs.
+- Retention is configurable by the deployment operator and must be reflected in the UI.
+
+## Deployment responsibilities
+
+Operators must use HTTPS, protect the data volume and backups, keep secrets out of source control, configure disk/resource limits, and restrict access to logs. A self-hosted deployment is responsible for its own retention and backup policy.

@@ -1,0 +1,27 @@
+# Docker deployment
+
+## Local development
+
+The supported local path is Docker Compose. The API and worker are separate processes built from the same application image and share a persistent private data volume and SQLite database. Never mount the data volume into the frontend's public asset directory.
+
+1. Copy `.env.example` to `.env` and set local values.
+2. Build and start services with `docker compose up --build`.
+3. Check `GET /api/v1/health` and `GET /api/v1/ready`.
+4. Open the application at the documented local URL and run the manual upload/preview/download checklist in `implementation.md`.
+
+Do not commit `.env`, local database files, uploaded PDFs, generated Markdown, or rendered page images.
+
+## Production checklist
+
+- Put Caddy or an equivalent maintained reverse proxy in front of the API and configure HTTPS.
+- Set the public origin, secure cookies, CORS/origin policy, upload/page/time/disk limits, and 24-hour retention.
+- Persist and back up the private data volume. SQLite plus local storage is a single-host deployment.
+- Run API and worker as non-root users; apply CPU, memory, and disk limits.
+- Configure the proxy to accept upload chunks and avoid buffering SSE responses.
+- Verify cleanup, readiness, worker heartbeat/recovery, and one real browser-to-download conversion.
+- Keep vision disabled unless the provider, data handling, cost limits, and user disclosure are deliberately configured.
+- Do not expose the worker, database, or private data directory to the public network.
+
+## CI
+
+GitHub Actions should run formatting, lint, type checks, unit/integration tests, dependency/license/security checks, and a Docker build for pull requests and pushes. CI must use local fixtures and fake/no vision providers; tests must not incur external inference costs. Image publishing and deployment are not enabled without an explicitly configured target and credentials.
