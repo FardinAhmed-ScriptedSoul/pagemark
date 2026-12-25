@@ -28,7 +28,7 @@ def utc_now() -> str:
     return datetime.now(UTC).isoformat()
 
 
-def _page_has_visual_content(page: pymupdf.Page) -> bool:
+def page_has_visual_content(page: pymupdf.Page) -> bool:
     return bool(page.get_images(full=True) or page.get_drawings())
 
 
@@ -64,7 +64,7 @@ def extract_page(
 ) -> PageResult:
     page = document.load_page(page_number)
     native_text = page.get_text("text", sort=True).strip()
-    has_visuals = _page_has_visual_content(page)
+    has_visuals = page_has_visual_content(page)
     likely_scanned = len(native_text) < 50 and has_visuals
     garbled = _garbled_text(native_text)
     force_ocr = bool(options.get("force_ocr", False))

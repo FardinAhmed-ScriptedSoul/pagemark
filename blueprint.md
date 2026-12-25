@@ -129,7 +129,7 @@ Return a consistent safe error envelope: `{"error":{"code":"...","message":"..."
 - Chunk writes are size-checked, idempotent, scoped to the upload owner, and stored outside the web root.
 - Use generated storage names; never use a supplied filename in paths or shell commands.
 - Run API and worker as non-root containers. Restrict container CPU/memory and worker concurrency.
-- No external vision calls unless the user explicitly opts in and the provider is configured. Do not log PDF contents, OCR text, passwords, or raw filenames.
+- No vision calls unless the user explicitly opts in per job and an OpenAI-compatible provider is configured. Bound rendered image size, page count, and request time; do not log PDF contents, OCR text, passwords, API keys, or raw filenames.
 - Delete sources/results after 24 hours by default; delete temporary page images promptly; allow immediate user deletion. Make retention configurable and document it.
 - Apply narrow CORS, origin checks, safe response headers, timeouts, and rate controls. Production must use HTTPS.
 

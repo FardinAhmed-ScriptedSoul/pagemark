@@ -13,11 +13,18 @@ import pymupdf
 from app.config import Settings, get_settings
 from app.db import connect, initialize
 from app.pipeline import (
+    PageResult,
     assemble_markdown,
     extract_page,
     options_from_json,
+    page_has_visual_content,
     utc_now,
     validate_markdown,
+)
+from app.vision import (
+    VisionError,
+    analyze_visual_page,
+    format_visual_analysis,
 )
 
 logger = logging.getLogger("pagemark.worker")
@@ -123,6 +130,13 @@ def process_job(settings: Settings, job_id: str) -> None:
                 (page_count, utc_now(), utc_now(), job_id),
             )
 
+        analyze_visuals = bool(options.get("analyze_visuals", False))
+        with connect(settings) as connection:
+            vision_pages_analyzed = connection.execute(
+                "SELECT COUNT(*) AS count FROM pages WHERE job_id = ? AND method LIKE '%+vision'",
+                (job_id,),
+            ).fetchone()["count"]
+
         for page_number in range(page_count):
             if time.monotonic() >= deadline:
                 raise TimeoutError("Conversion exceeded the configured job time limit")
@@ -157,6 +171,47 @@ def process_job(settings: Settings, job_id: str) -> None:
                 options,
                 stage_callback=update_stage,
             )
+            page = document.load_page(page_number)
+            if analyze_visuals and page_has_visual_content(page):
+                if int(vision_pages_analyzed) >= settings.max_vision_pages:
+                    result = PageResult(
+                        result.markdown,
+                        result.method,
+                        (*result.warnings, "VISION_PAGE_LIMIT"),
+                    )
+                else:
+                    _set_stage(settings, job_id, "analyzing_visuals")
+                    try:
+                        visual_analysis = analyze_visual_page(
+                            page,
+                            result.markdown,
+                            settings,
+                        )
+                    except VisionError:
+                        result = PageResult(
+                            result.markdown,
+                            result.method,
+                            (*result.warnings, "VISION_FAILED"),
+                        )
+                    else:
+                        warnings = tuple(
+                            warning
+                            for warning in result.warnings
+                            if warning != "VISUAL_NOT_INTERPRETED"
+                        )
+                        result = PageResult(
+                            "\n\n".join(
+                                part
+                                for part in (
+                                    result.markdown,
+                                    format_visual_analysis(visual_analysis, page_number + 1),
+                                )
+                                if part
+                            ),
+                            f"{result.method}+vision",
+                            (*warnings, *visual_analysis.warnings),
+                        )
+                        vision_pages_analyzed += 1
             with connect(settings) as connection:
                 connection.execute(
                     """

@@ -9,7 +9,8 @@ Pagemark handles uploaded PDFs as private, untrusted input.
 - The API and worker do not execute PDF scripts or follow links embedded in a document.
 - Text extraction and OCR run locally in the application containers.
 - Markdown preview does not render raw HTML or fetch remote images.
-- Vision analysis is disabled by default. If an external vision provider is configured and the user opts in, page images may be sent to that named provider. The UI must explain what data is sent before consent. Do not send real user documents through a provider's free tier.
+- Vision analysis is disabled by default. Only when the user explicitly selects visual interpretation are rendered page images and extracted/OCR text sent to the operator-configured OpenAI-compatible endpoint; local and external endpoints are supported. The UI discloses that remote endpoints receive document content. Do not send real user documents through a provider's free tier.
+- Visual descriptions and Mermaid are best-effort model output, not verified ground truth. The source OCR remains in the Markdown; common Mermaid directives, actions, links, and HTML tags are rejected. Uncertain relationships must be checked against the PDF before reuse.
 - Logs must not include document contents, extracted text, passwords, or raw filenames.
 
 ## Ownership and deletion

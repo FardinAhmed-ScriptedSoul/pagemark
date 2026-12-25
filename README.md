@@ -29,6 +29,13 @@ docker compose --profile production up --build -d
 Point the domain at the host and configure `PUBLIC_ORIGIN`, `ALLOWED_ORIGINS`,
 and `COOKIE_SECURE=true` in `.env` for a public deployment.
 
+Visual interpretation is optional. To enable it, configure an OpenAI-compatible
+vision endpoint, model, and (if required) API key in `.env`. The UI keeps this
+option off by default; selected page images and extracted text are sent to that
+endpoint. The output includes a text summary and, when appropriate, best-effort
+Mermaid source. Review it against the PDF. `MAX_VISION_PAGES` limits per-job
+analysis; leave the endpoint variables empty to keep all processing local.
+
 ## Local development and checks
 
 Backend (Python 3.12–3.14):

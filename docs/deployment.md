@@ -21,6 +21,7 @@ Do not commit `.env`, local database files, uploaded PDFs, generated Markdown, o
 - Add IP-level upload rate limits at the trusted edge proxy; the application quotas are per owner cookie.
 - Verify cleanup, readiness, worker heartbeat/recovery, and one real browser-to-download conversion.
 - Keep vision disabled unless the provider, data handling, cost limits, and user disclosure are deliberately configured.
+- When enabling visual interpretation, configure a trusted OpenAI-compatible endpoint, restrict container egress as appropriate, set the page/image/time limits, and understand that opt-in jobs send rendered page images plus extracted text to that endpoint. HTTPS is recommended for remote providers; local endpoints may use the private host/container network.
 - Do not expose the worker, database, or private data directory to the public network.
 
 ## CI

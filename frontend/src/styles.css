@@ -361,6 +361,24 @@ h1 {
   accent-color: var(--accent);
 }
 
+.check-row input:disabled + span {
+  cursor: not-allowed;
+  opacity: 0.72;
+}
+
+.option-note {
+  max-width: 680px;
+  margin: 0 0 8px 25px;
+  color: var(--muted);
+  font-size: 0.76rem;
+  line-height: 1.55;
+}
+
+.result-option-note {
+  flex-basis: 100%;
+  margin-top: -8px;
+}
+
 .generate-button {
   width: 100%;
   margin-top: 19px;

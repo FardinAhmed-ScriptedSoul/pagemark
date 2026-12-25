@@ -8,6 +8,7 @@ The canonical API is versioned under `/api/v1`. All upload/job routes are owner-
 |---|---|---|
 | GET | `/api/v1/health` | Liveness only |
 | GET | `/api/v1/ready` | Database and private storage readiness |
+| GET | `/api/v1/capabilities` | Advertise optional visual-analysis availability and page cap |
 | POST | `/api/v1/uploads` | Create resumable upload session |
 | PUT | `/api/v1/uploads/{upload_id}/chunks/{number}` | Store one bounded, repeat-safe chunk |
 | GET | `/api/v1/uploads/{upload_id}` | Return received chunks for resume |
@@ -28,6 +29,9 @@ The canonical API is versioned under `/api/v1`. All upload/job routes are owner-
 - Progress reports actual completed pages/stages. Omit numeric progress where there is no meaningful denominator.
 - Rescans use a new run and do not replace the previous successful output until the new run succeeds.
 - Preview must not render raw HTML or fetch remote images.
+- `POST /api/v1/jobs` accepts `{"upload_id":"…","force_ocr":false,"analyze_visuals":false}`; rescan accepts the same options plus optional page numbers.
+- Visual analysis is opt-in and returns `503 SERVICE_UNAVAILABLE` if no valid vision endpoint/model is configured. It runs only on pages with images or vector drawings and is capped by `MAX_VISION_PAGES`.
+- Successful analysis adds a page-linked figure summary, visible labels/relationships, and best-effort Mermaid source for suitable diagrams. Verify generated relationships and Mermaid against the source PDF; non-flow figures may receive text only.
 
 ## Error envelope
 

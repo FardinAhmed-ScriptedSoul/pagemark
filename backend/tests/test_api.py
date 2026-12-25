@@ -109,6 +109,49 @@ def test_owner_upload_quota_rejects_unfinished_uploads(tmp_path):
     assert second.json()["error"]["code"] == "RATE_LIMITED"
 
 
+def test_visual_analysis_capability_is_opt_in_and_requires_configuration(tmp_path):
+    settings = Settings(data_dir=tmp_path, min_free_disk_bytes=0)
+    with TestClient(create_app(settings)) as client:
+        capabilities = client.get("/api/v1/capabilities")
+        assert capabilities.json() == {
+            "visual_analysis_available": False,
+            "max_visual_pages": settings.max_vision_pages,
+        }
+        payload = make_pdf()
+        created = client.post(
+            "/api/v1/uploads",
+            json={"filename": "visual.pdf", "size": len(payload)},
+        )
+        assert created.status_code == 201
+        upload_id = created.json()["upload_id"]
+        uploaded = client.put(
+            f"/api/v1/uploads/{upload_id}/chunks/0",
+            content=payload,
+            headers={"content-type": "application/octet-stream"},
+        )
+        assert uploaded.status_code == 200
+        response = client.post(
+            "/api/v1/jobs",
+            json={"upload_id": upload_id, "analyze_visuals": True},
+        )
+    assert response.status_code == 503
+    assert response.json()["error"]["code"] == "SERVICE_UNAVAILABLE"
+
+
+def test_visual_analysis_capability_accepts_valid_configured_endpoint(tmp_path):
+    settings = Settings(
+        data_dir=tmp_path,
+        vision_api_base_url="http://vision.local/v1",
+        vision_model="test-vision",
+    )
+    with TestClient(create_app(settings)) as client:
+        capabilities = client.get("/api/v1/capabilities").json()
+    assert capabilities == {
+        "visual_analysis_available": True,
+        "max_visual_pages": settings.max_vision_pages,
+    }
+
+
 def test_conversion_and_selected_page_rescan(tmp_path):
     settings = Settings(
         data_dir=tmp_path,

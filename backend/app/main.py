@@ -42,10 +42,12 @@ class CreateUpload(BaseModel):
 class CreateJob(BaseModel):
     upload_id: str
     force_ocr: bool = False
+    analyze_visuals: bool = False
 
 
 class RescanRequest(BaseModel):
     force_ocr: bool = False
+    analyze_visuals: bool = False
     pages: list[int] | None = Field(default=None, min_length=1)
 
     model_config = ConfigDict(extra="forbid")
@@ -163,6 +165,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             415: "INVALID_PDF",
             422: "VALIDATION_ERROR",
             429: "RATE_LIMITED",
+            503: "SERVICE_UNAVAILABLE",
             507: "STORAGE_FULL",
         }
         request_id = getattr(request.state, "request_id", "unknown")
@@ -226,6 +229,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             logger.error("readiness_failed", extra={"error_type": type(error).__name__})
             raise HTTPException(status_code=503, detail="Service is not ready") from error
         return {"status": "ready"}
+
+    @app.get("/api/v1/capabilities")
+    def capabilities() -> dict[str, object]:
+        return {
+            "visual_analysis_available": app_settings.vision_configured,
+            "max_visual_pages": app_settings.max_vision_pages,
+        }
 
     @app.post("/api/v1/uploads", status_code=201)
     def create_upload(
@@ -393,6 +403,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.post("/api/v1/jobs", status_code=202)
     def create_job(body: CreateJob, request: Request) -> dict[str, object]:
         _verify_origin(request, app_settings)
+        if body.analyze_visuals and not app_settings.vision_configured:
+            raise HTTPException(
+                status_code=503,
+                detail="Visual analysis requires a configured vision-compatible endpoint.",
+            )
         owner = _owner_for_request(request)
         with connect(app_settings) as connection:
             upload = connection.execute(
@@ -468,7 +483,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     owner,
                     upload["filename"],
                     page_count,
-                    json.dumps({"force_ocr": body.force_ocr}),
+                    json.dumps(
+                        {
+                            "force_ocr": body.force_ocr,
+                            "analyze_visuals": body.analyze_visuals,
+                        }
+                    ),
                     now,
                     now,
                     _now_plus(app_settings.retention_hours),
@@ -546,6 +566,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.post("/api/v1/jobs/{job_id}/rescan", status_code=202)
     def rescan(job_id: str, body: RescanRequest, request: Request) -> dict[str, object]:
         _verify_origin(request, app_settings)
+        if body.analyze_visuals and not app_settings.vision_configured:
+            raise HTTPException(
+                status_code=503,
+                detail="Visual analysis requires a configured vision-compatible endpoint.",
+            )
         owner = _owner_for_request(request)
         original = _job_for_owner(app_settings, job_id, owner)
         if original["status"] not in {"completed", "partial", "failed"}:
@@ -581,7 +606,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     owner,
                     original["original_filename"],
                     page_count,
-                    json.dumps({"force_ocr": body.force_ocr, "pages": body.pages}),
+                    json.dumps(
+                        {
+                            "force_ocr": body.force_ocr,
+                            "analyze_visuals": body.analyze_visuals,
+                            "pages": body.pages,
+                        }
+                    ),
                     job_id,
                     now,
                     now,

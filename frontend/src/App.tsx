@@ -25,6 +25,11 @@ interface CreatedJob {
   status: string;
 }
 
+interface Capabilities {
+  visual_analysis_available: boolean;
+  max_visual_pages: number;
+}
+
 interface PreviousResult {
   jobId: string;
   markdown: string;
@@ -47,6 +52,7 @@ function stageLabel(snapshot: JobSnapshot | null): string {
     inspecting_document: "Inspecting document",
     extracting_text: "Extracting text",
     ocr: "Reading scanned pages",
+    analyzing_visuals: "Interpreting diagrams and figures",
     processing_pages: "Processing pages",
     ready: "Preparing Markdown",
   };
@@ -69,10 +75,32 @@ export default function App() {
   );
   const [uploadProgress, setUploadProgress] = useState(0);
   const [forceOcr, setForceOcr] = useState(false);
+  const [analyzeVisuals, setAnalyzeVisuals] = useState(false);
+  const [capabilities, setCapabilities] = useState<Capabilities | null>(null);
   const [rawView, setRawView] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [dragOver, setDragOver] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    void requestJson<Capabilities>("/api/v1/capabilities")
+      .then((current) => {
+        if (active) setCapabilities(current);
+      })
+      .catch((reason: unknown) => {
+        if (active) {
+          setError(
+            reason instanceof Error
+              ? reason.message
+              : "Could not load conversion capabilities.",
+          );
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const refreshJob = useCallback(async (id: string) => {
     const current = await requestJson<JobSnapshot>(`/api/v1/jobs/${id}`);
@@ -90,6 +118,7 @@ export default function App() {
       )
     ) {
       setBusy(false);
+      setAnalyzeVisuals(false);
     }
   }, []);
 
@@ -173,7 +202,11 @@ export default function App() {
       const created = await requestJson<CreatedJob>("/api/v1/jobs", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ upload_id: uploadId, force_ocr: forceOcr }),
+        body: JSON.stringify({
+          upload_id: uploadId,
+          force_ocr: forceOcr,
+          analyze_visuals: analyzeVisuals,
+        }),
       });
       clearUploadSession(selected);
       sessionStorage.setItem(LAST_JOB_KEY, created.job_id);
@@ -209,6 +242,7 @@ export default function App() {
     setError(null);
     setNotice(null);
     setFile(selected);
+    setAnalyzeVisuals(false);
     setSnapshot(null);
     setJobId(null);
     setMarkdown("");
@@ -297,7 +331,10 @@ export default function App() {
         {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ force_ocr: forceOcr }),
+          body: JSON.stringify({
+            force_ocr: forceOcr,
+            analyze_visuals: analyzeVisuals,
+          }),
         },
       );
       setPreviousResult({ jobId, markdown });
@@ -441,6 +478,20 @@ export default function App() {
               />
               <span>Run OCR on every page</span>
             </label>
+            <label className="check-row">
+              <input
+                type="checkbox"
+                checked={analyzeVisuals}
+                disabled={!capabilities?.visual_analysis_available}
+                onChange={(event) => setAnalyzeVisuals(event.target.checked)}
+              />
+              <span>Interpret diagrams and charts</span>
+            </label>
+            <p className="option-note">
+              {capabilities?.visual_analysis_available
+                ? `When checked, page images and extracted text are sent to the configured endpoint (up to ${capabilities.max_visual_pages} pages). Remote endpoints receive document content. Descriptions and Mermaid are best-effort; verify them against the PDF.`
+                : "Unavailable until a vision-compatible endpoint and model are configured."}
+            </p>
           </details>
 
           {busy && !snapshot && (
@@ -632,6 +683,26 @@ export default function App() {
               />
               <span>Use OCR for rescan</span>
             </label>
+            {capabilities?.visual_analysis_available && (
+              <>
+                <label className="check-row">
+                  <input
+                    type="checkbox"
+                    checked={analyzeVisuals}
+                    onChange={(event) =>
+                      setAnalyzeVisuals(event.target.checked)
+                    }
+                  />
+                  <span>Re-interpret diagrams on rescan</span>
+                </label>
+                <p className="option-note result-option-note">
+                  When checked, page images and extracted text are sent to the
+                  configured endpoint (up to {capabilities.max_visual_pages}{" "}
+                  pages). Remote endpoints receive document content; verify
+                  descriptions and Mermaid against the PDF.
+                </p>
+              </>
+            )}
             <button
               className="button button-quiet"
               onClick={() => void rescan()}

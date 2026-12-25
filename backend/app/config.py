@@ -3,6 +3,7 @@ from __future__ import annotations
 import os
 from dataclasses import dataclass
 from pathlib import Path
+from urllib.parse import urlsplit
 
 
 def _int_env(name: str, default: int) -> int:
@@ -40,7 +41,38 @@ class Settings:
     max_job_attempts: int = _int_env("MAX_JOB_ATTEMPTS", 3)
     ocr_languages: str = os.getenv("OCR_LANGUAGES", "eng+ben")
     ocr_dpi: int = _int_env("OCR_DPI", 300)
+    vision_api_base_url: str = os.getenv("VISION_API_BASE_URL", "").strip().rstrip("/")
+    vision_model: str = os.getenv("VISION_MODEL", "").strip()
+    vision_api_key: str = os.getenv("VISION_API_KEY", "")
+    vision_timeout_seconds: int = _int_env("VISION_TIMEOUT_SECONDS", 120)
+    max_vision_pages: int = _int_env("MAX_VISION_PAGES", 20)
+    vision_dpi: int = _int_env("VISION_DPI", 120)
+    max_vision_image_bytes: int = _int_env("MAX_VISION_IMAGE_MB", 5) * 1024 * 1024
     cookie_secure: bool = os.getenv("COOKIE_SECURE", "false").lower() == "true"
+
+    @property
+    def vision_configured(self) -> bool:
+        if (
+            not self.vision_model
+            or self.vision_timeout_seconds < 1
+            or self.max_vision_pages < 1
+            or self.vision_dpi < 1
+            or self.max_vision_image_bytes < 1
+        ):
+            return False
+        try:
+            endpoint = urlsplit(self.vision_api_base_url)
+            _ = endpoint.port
+        except ValueError:
+            return False
+        return (
+            endpoint.scheme in {"http", "https"}
+            and bool(endpoint.hostname)
+            and not endpoint.query
+            and not endpoint.fragment
+            and endpoint.username is None
+            and endpoint.password is None
+        )
 
     @property
     def cookie_is_secure(self) -> bool:

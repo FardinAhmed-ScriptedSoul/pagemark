@@ -1,10 +1,35 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "./App";
+
+function mockCapabilities(available: boolean) {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        visual_analysis_available: available,
+        max_visual_pages: 20,
+      }),
+    }),
+  );
+}
+
+beforeEach(() => {
+  mockCapabilities(false);
+});
 
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
   sessionStorage.clear();
 });
 
@@ -40,5 +65,32 @@ describe("upload screen", () => {
     expect(
       screen.getByRole("button", { name: /generate markdown/i }),
     ).toBeEnabled();
+  });
+
+  it("keeps visual analysis opt-in and only enables it when configured", async () => {
+    mockCapabilities(true);
+    render(<App />);
+    fireEvent.click(screen.getByText("Conversion options"));
+
+    const checkbox = await screen.findByRole("checkbox", {
+      name: "Interpret diagrams and charts",
+    });
+    await waitFor(() => expect(checkbox).toBeEnabled());
+    expect(checkbox).not.toBeChecked();
+    expect(
+      screen.getByText(
+        /page images and extracted text are sent to the configured endpoint/i,
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it("leaves visual analysis unavailable when no endpoint is configured", async () => {
+    render(<App />);
+    fireEvent.click(screen.getByText("Conversion options"));
+
+    const checkbox = await screen.findByRole("checkbox", {
+      name: "Interpret diagrams and charts",
+    });
+    expect(checkbox).toBeDisabled();
   });
 });

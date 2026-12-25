@@ -59,13 +59,24 @@ Use a build → test → review → push cycle for each coherent phase. Work onl
 
 **Acceptance:** all blueprint MVP criteria met by tests or clearly disclosed as an implementation limitation. Do not claim deployment or production readiness without a real deployment check.
 
+## Follow-on plan — visual-to-text interpretation
+
+1. Keep native extraction and local OCR as the default; add an explicit per-job option for visual analysis.
+2. Support an operator-configured OpenAI-compatible vision endpoint, including local endpoints. Do not send page images unless the user selects the option; disclose that selected pages leave the machine when using a remote endpoint.
+3. Render only pages containing images or vector drawings, at bounded resolution and under a configurable per-job page cap. Keep the source page number and OCR text as context.
+4. Request structured output: figure type, concise description, visible labels, relationships, and optional Mermaid for flow/relationship diagrams. Use descriptions and relationship lists for charts or figures that do not map faithfully to Mermaid; state uncertainty rather than inventing details.
+5. Preserve the local OCR/native result alongside the interpretation. Treat provider output as untrusted text, bound and validate it, and surface provider/format failures as per-page warnings without discarding recovered text.
+6. Test opt-out/no-network behavior, request and response validation with a fake provider, scan/OCR plus diagram output, provider failure, page limits, and the full Docker job path. Keep the feature unavailable when its endpoint/model is not configured.
+
+**Acceptance:** Markdown includes page-linked semantic descriptions and safe Mermaid source only when analysis was requested and returned valid output; original OCR text remains intact, and no image is sent externally by default.
+
 ## Git and scope rules
 
 - Branch: `dev`; keep `main` unchanged.
 - Push only commits on `dev`; user will create and merge the PR.
 - Never commit `.env`, API keys, PDFs, generated output, or local databases.
 - Do not push a failing test/build. If blocked by a missing external credential or service, document the exact gap rather than substituting a success-shaped result.
-- Do not add hosted vision, billing, accounts, batch conversion, or unrelated features to meet the MVP.
+- Hosted vision, billing, accounts, and batch conversion remain outside the MVP; the explicitly opted-in visual-to-text follow-on above is the only vision scope in this request.
 
 ## Final report
 
