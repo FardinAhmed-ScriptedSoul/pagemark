@@ -28,7 +28,7 @@ Do not commit `.env`, local database files, uploaded PDFs, generated Markdown, o
 
 The Vercel project should use `frontend/` as its Root Directory. Its
 `frontend/vercel.json` rewrites `/api/*` to the Render web service at
-`https://pagemark-1.onrender.com`, keeping browser API calls same-origin. Set
+`https://pagemark-2.onrender.com`, keeping browser API calls same-origin. Set
 `PUBLIC_ORIGIN=https://page-mark-mp3j.vercel.app`,
 `ALLOWED_ORIGINS=https://page-mark-mp3j.vercel.app` (plus any other required
 origins), and `COOKIE_SECURE=true` on the Render service, not in the Vite
