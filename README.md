@@ -5,8 +5,82 @@ processing pipeline.
 
 ## Project status
 
-Architecture and delivery phases are defined; implementation is in progress on
-the `dev` branch. The user-facing product is intended to run with Docker Compose.
+The MVP is built on the `dev` branch. It runs as separate API and worker
+containers, with SQLite and private file storage on a persistent Docker volume.
+
+## Run with Docker
+
+```powershell
+Copy-Item .env.example .env
+docker compose up --build
+```
+
+Open [http://localhost:8000](http://localhost:8000). The API readiness check
+must pass and the worker must be running before a conversion can complete.
+Uploaded PDFs and results stay in the `pagemark_data` volume and are removed
+after the configured retention period.
+
+For a TLS reverse proxy, set `DOMAIN` and run:
+
+```powershell
+docker compose --profile production up --build -d
+```
+
+Point the domain at the host and configure `PUBLIC_ORIGIN`, `ALLOWED_ORIGINS`,
+and `COOKIE_SECURE=true` in `.env` for a public deployment.
+
+## Local development and checks
+
+Backend (Python 3.12–3.14):
+
+```powershell
+py -3.13 -m pip install uv
+py -3.13 -m uv sync --project backend --extra test
+Set-Location backend
+.\.venv\Scripts\python.exe -m pytest
+.\.venv\Scripts\ruff.exe check app tests
+.\.venv\Scripts\ruff.exe format --check app tests
+```
+
+Frontend (Node.js 24):
+
+```powershell
+Set-Location frontend
+npm ci
+npm run dev
+```
+
+In another terminal, run the API and worker from the repository root:
+
+```powershell
+Set-Location backend
+$env:DATA_DIR = "..\data"
+$env:PUBLIC_ORIGIN = "http://localhost:5173"
+$env:ALLOWED_ORIGINS = "http://localhost:5173,http://localhost:8000"
+.\.venv\Scripts\python.exe -m app.main
+```
+
+```powershell
+Set-Location backend
+$env:DATA_DIR = "..\data"
+$env:PUBLIC_ORIGIN = "http://localhost:5173"
+$env:ALLOWED_ORIGINS = "http://localhost:5173,http://localhost:8000"
+.\.venv\Scripts\python.exe -m app.worker
+```
+
+The local Python process reads environment variables from its shell; `.env` is
+loaded automatically by Docker Compose, not by the local Python command.
+
+Frontend tests and production build:
+
+```powershell
+Set-Location frontend
+npm test
+npm run lint
+npm run typecheck
+npm run build
+npm audit --audit-level=high
+```
 
 ## Project documents
 
@@ -17,3 +91,9 @@ the `dev` branch. The user-facing product is intended to run with Docker Compose
 - [File handling and privacy](docs/privacy.md)
 - [Docker deployment](docs/deployment.md)
 - [Compared source blueprints](docs/source-blueprints/)
+
+## License
+
+Pagemark is licensed under the GNU Affero General Public License v3.0 only.
+Review the selected PDF dependencies' current license terms before distributing
+modified builds.

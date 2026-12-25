@@ -125,6 +125,7 @@ Return a consistent safe error envelope: `{"error":{"code":"...","message":"..."
 ## 8. Security, limits, and privacy
 
 - Configurable upload, page, time, render-pixel, and free-disk limits; safe nonzero defaults. Reject early with actionable messages.
+- Enforce unfinished-upload and hourly-upload quotas per owner; public operators must also apply IP-level rate limits at their trusted edge proxy.
 - Chunk writes are size-checked, idempotent, scoped to the upload owner, and stored outside the web root.
 - Use generated storage names; never use a supplied filename in paths or shell commands.
 - Run API and worker as non-root containers. Restrict container CPU/memory and worker concurrency.

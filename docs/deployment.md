@@ -18,10 +18,11 @@ Do not commit `.env`, local database files, uploaded PDFs, generated Markdown, o
 - Persist and back up the private data volume. SQLite plus local storage is a single-host deployment.
 - Run API and worker as non-root users; apply CPU, memory, and disk limits.
 - Configure the proxy to accept upload chunks and avoid buffering SSE responses.
+- Add IP-level upload rate limits at the trusted edge proxy; the application quotas are per owner cookie.
 - Verify cleanup, readiness, worker heartbeat/recovery, and one real browser-to-download conversion.
 - Keep vision disabled unless the provider, data handling, cost limits, and user disclosure are deliberately configured.
 - Do not expose the worker, database, or private data directory to the public network.
 
 ## CI
 
-GitHub Actions should run formatting, lint, type checks, unit/integration tests, dependency/license/security checks, and a Docker build for pull requests and pushes. CI must use local fixtures and fake/no vision providers; tests must not incur external inference costs. Image publishing and deployment are not enabled without an explicitly configured target and credentials.
+GitHub Actions runs formatting, lint, type checks, unit/integration tests, dependency/security audits, and a Docker build for pull requests and pushes. Verify dependency license compatibility before release. CI must use local fixtures and no external vision providers; tests must not incur inference costs. Image publishing and deployment are not enabled without an explicitly configured target and credentials.
