@@ -9,7 +9,7 @@
 | Concern | Source blueprint v1 | Source blueprint v2 | Selected baseline |
 |---|---|---|---|
 | Job infrastructure | Redis + Dramatiq; SQLite local, PostgreSQL production | SQLite WAL and one worker | SQLite WAL and separate API/worker processes for one host; migrate queue/database only when scaling requires it |
-| Upload | Multipart upload | Resumable 8 MiB chunks | Resumable chunks with explicit size/disk limits |
+| Upload | Multipart upload | Resumable 8 MiB chunks | Resumable 4 MiB chunks with explicit size/disk limits |
 | PDF extraction | PyMuPDF/PyMuPDF4LLM plus Camelot/pdfplumber candidates | PyMuPDF/PyMuPDF4LLM as one extraction model | Modular PyMuPDF pipeline; add table-specific tools only when fixtures demonstrate a gap |
 | OCR | Tesseract wrapper | Tesseract through PDF engine | Tesseract adapter with English/Bangla data; avoid duplicating wrappers |
 | Vision | Optional local Ollama | Hosted Gemini default option, Ollama alternative | Disabled by default; the visual-to-text extension uses an explicitly configured OpenAI-compatible endpoint and explicit per-job opt-in |
