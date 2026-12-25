@@ -36,13 +36,13 @@ endpoint. The output includes a text summary and, when appropriate, best-effort
 Mermaid source. Review it against the PDF. `MAX_VISION_PAGES` limits per-job
 analysis; leave the endpoint variables empty to keep all processing local.
 
-## Vercel Services
+## Vercel frontend and Render API
 
-The root `vercel.json` routes `/api/*` to the FastAPI backend and all other
-paths to the Vite frontend. This config is a routing/build scaffold only; the
-current SQLite/local-filesystem job store and separate Docker worker are not
-Vercel-ready. See [Vercel deployment notes](docs/deployment.md#vercel-services)
-before deploying uploads or conversions.
+The Vercel project root is `frontend/`; its `vercel.json` proxies `/api/*` to
+the Render API. Configure the Vercel origin in Render's `ALLOWED_ORIGINS` and
+set `COOKIE_SECURE=true` on Render. The API still needs persistent storage and
+a running worker on Render for reliable conversions. See
+[deployment notes](docs/deployment.md#vercel-frontend-and-render-api).
 
 ## Local development and checks
 
