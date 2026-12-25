@@ -23,7 +23,7 @@ The canonical API is versioned under `/api/v1`. All upload/job routes are owner-
 
 ## Behavior
 
-- Chunk uploads are 8 MiB maximum per chunk, bounded by configured total size, and idempotent for identical retries. Conflicting retries return a conflict error.
+- Chunk uploads are 4 MiB maximum per chunk, bounded by configured total size, and idempotent for identical retries. Conflicting retries return a conflict error. The smaller chunk fits Vercel Functions' default request-body limit.
 - Creation and state-changing routes validate `Origin`. The server sets an HttpOnly, SameSite cookie with a random owner token and stores only its hash. `Secure` is enabled for HTTPS deployments.
 - SSE is a convenience stream, not the source of truth. Clients reconnect and use `GET /jobs/{id}` to recover status.
 - Progress reports actual completed pages/stages. Omit numeric progress where there is no meaningful denominator.

@@ -36,6 +36,14 @@ endpoint. The output includes a text summary and, when appropriate, best-effort
 Mermaid source. Review it against the PDF. `MAX_VISION_PAGES` limits per-job
 analysis; leave the endpoint variables empty to keep all processing local.
 
+## Vercel Services
+
+The root `vercel.json` routes `/api/*` to the FastAPI backend and all other
+paths to the Vite frontend. This config is a routing/build scaffold only; the
+current SQLite/local-filesystem job store and separate Docker worker are not
+Vercel-ready. See [Vercel deployment notes](docs/deployment.md#vercel-services)
+before deploying uploads or conversions.
+
 ## Local development and checks
 
 Backend (Python 3.12–3.14):

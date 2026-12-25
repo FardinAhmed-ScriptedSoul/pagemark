@@ -1,9 +1,58 @@
 from __future__ import annotations
 
 import os
-from dataclasses import dataclass
+import tempfile
+from dataclasses import dataclass, field
 from pathlib import Path
 from urllib.parse import urlsplit
+
+
+def _data_directory() -> Path:
+    configured = os.getenv("DATA_DIR")
+    if configured:
+        return Path(configured)
+    if os.getenv("VERCEL") == "1":
+        return Path(tempfile.gettempdir()) / "pagemark"
+    return Path("./data")
+
+
+def _origin_from_vercel_host(host: str) -> str | None:
+    if not host:
+        return None
+    value = host.strip().rstrip("/")
+    if "://" not in value:
+        value = f"https://{value}"
+    try:
+        parsed = urlsplit(value)
+        _ = parsed.port
+    except ValueError:
+        return None
+    if (
+        parsed.scheme != "https"
+        or not parsed.hostname
+        or parsed.path
+        or parsed.query
+        or parsed.fragment
+        or parsed.username is not None
+        or parsed.password is not None
+    ):
+        return None
+    return f"https://{parsed.netloc}"
+
+
+def _allowed_origins() -> tuple[str, ...]:
+    configured = [
+        item.strip()
+        for item in os.getenv(
+            "ALLOWED_ORIGINS", "http://localhost:5173,http://localhost:8000"
+        ).split(",")
+        if item.strip()
+    ]
+    vercel_origins = (
+        _origin_from_vercel_host(os.getenv(name, ""))
+        for name in ("VERCEL_URL", "VERCEL_BRANCH_URL", "VERCEL_PROJECT_PRODUCTION_URL")
+    )
+    return tuple(dict.fromkeys((*configured, *(origin for origin in vercel_origins if origin))))
 
 
 def _int_env(name: str, default: int) -> int:
@@ -21,15 +70,9 @@ def _int_env(name: str, default: int) -> int:
 
 @dataclass(frozen=True)
 class Settings:
-    data_dir: Path = Path(os.getenv("DATA_DIR", "./data"))
+    data_dir: Path = field(default_factory=_data_directory)
     public_origin: str = os.getenv("PUBLIC_ORIGIN", "http://localhost:5173")
-    allowed_origins: tuple[str, ...] = tuple(
-        item.strip()
-        for item in os.getenv(
-            "ALLOWED_ORIGINS", "http://localhost:5173,http://localhost:8000"
-        ).split(",")
-        if item.strip()
-    )
+    allowed_origins: tuple[str, ...] = field(default_factory=_allowed_origins)
     max_upload_bytes: int = _int_env("MAX_UPLOAD_MB", 250) * 1024 * 1024
     min_free_disk_bytes: int = _int_env("MIN_FREE_DISK_MB", 256) * 1024 * 1024
     max_pdf_pages: int = _int_env("MAX_PDF_PAGES", 1000)
@@ -76,7 +119,11 @@ class Settings:
 
     @property
     def cookie_is_secure(self) -> bool:
-        return self.cookie_secure or self.public_origin.lower().startswith("https://")
+        return (
+            self.cookie_secure
+            or self.public_origin.lower().startswith("https://")
+            or os.getenv("VERCEL") == "1"
+        )
 
     @property
     def database_path(self) -> Path:

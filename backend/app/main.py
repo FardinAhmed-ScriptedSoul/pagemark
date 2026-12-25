@@ -29,7 +29,7 @@ from app.pipeline import utc_now
 from app.security import OWNER_COOKIE, new_id, new_owner_token, owner_hash, safe_display_filename
 
 logger = logging.getLogger("pagemark.api")
-CHUNK_SIZE = 8 * 1024 * 1024
+CHUNK_SIZE = 4 * 1024 * 1024
 OWNER_COOKIE_MAX_AGE = 60 * 60 * 24 * 30
 TERMINAL_STATES = {"completed", "partial", "failed", "cancelled", "expired"}
 
@@ -343,7 +343,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         async for block in request.stream():
             payload.extend(block)
             if len(payload) > CHUNK_SIZE:
-                raise HTTPException(status_code=413, detail="Chunk exceeds the 8 MiB limit")
+                raise HTTPException(status_code=413, detail="Chunk exceeds the 4 MiB limit")
         if len(payload) != expected_size:
             raise HTTPException(status_code=400, detail="Chunk size does not match upload manifest")
         digest = hashlib.sha256(payload).hexdigest()

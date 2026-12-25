@@ -1,3 +1,6 @@
+import tempfile
+from pathlib import Path
+
 import pymupdf
 from fastapi.testclient import TestClient
 
@@ -60,7 +63,39 @@ def test_upload_requires_pdf_signature_and_owner_scoping(tmp_path):
 
         with TestClient(app) as other:
             assert other.get(f"/api/v1/jobs/{queued.json()['job_id']}").status_code == 401
-        assert CHUNK_SIZE == 8 * 1024 * 1024
+        assert CHUNK_SIZE == 4 * 1024 * 1024
+
+
+def test_vercel_deployment_origins_are_allowed_and_cookies_are_secure(
+    tmp_path,
+    monkeypatch,
+):
+    monkeypatch.setenv("VERCEL", "1")
+    monkeypatch.setenv("VERCEL_URL", "pagemark-git-feature.vercel.app")
+    monkeypatch.setenv("VERCEL_BRANCH_URL", "pagemark-git-dev.vercel.app")
+    monkeypatch.setenv("VERCEL_PROJECT_PRODUCTION_URL", "pagemark.example")
+    settings = Settings(data_dir=tmp_path)
+    assert "https://pagemark-git-feature.vercel.app" in settings.allowed_origins
+    assert "https://pagemark-git-dev.vercel.app" in settings.allowed_origins
+    assert "https://pagemark.example" in settings.allowed_origins
+    assert settings.cookie_is_secure
+    with TestClient(create_app(settings)) as client:
+        response = client.post(
+            "/api/v1/uploads",
+            json={"filename": "deployment.pdf", "size": 100},
+            headers={"origin": "https://pagemark-git-feature.vercel.app"},
+        )
+    assert response.status_code == 201
+    assert "; secure" in response.headers["set-cookie"].lower()
+
+
+def test_vercel_uses_temporary_data_directory_without_explicit_override(
+    monkeypatch,
+):
+    monkeypatch.delenv("DATA_DIR", raising=False)
+    monkeypatch.setenv("VERCEL", "1")
+    settings = Settings()
+    assert settings.data_dir == Path(tempfile.gettempdir()) / "pagemark"
 
 
 def test_invalid_pdf_content_is_rejected(tmp_path):
