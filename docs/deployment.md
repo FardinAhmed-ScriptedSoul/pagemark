@@ -24,12 +24,23 @@ Do not commit `.env`, local database files, uploaded PDFs, generated Markdown, o
 - When enabling visual interpretation, configure a trusted OpenAI-compatible endpoint, restrict container egress as appropriate, set the page/image/time limits, and understand that opt-in jobs send rendered page images plus extracted text to that endpoint. HTTPS is recommended for remote providers; local endpoints may use the private host/container network.
 - Do not expose the worker, database, or private data directory to the public network.
 
-## Vercel Services
+## Vercel frontend and Render API
 
-The root `vercel.json` defines two public services: `backend` handles `/api/*`, and `frontend` handles all other paths. The `/api` prefix is preserved, matching the FastAPI `/api/v1/...` routes and browser requests. The frontend is static and calls the public API route directly, so there are no service bindings. Vercel's generated deployment, branch, and production origins are allowed when system environment variables are enabled; cookies are marked `Secure`.
+The Vercel project should use `frontend/` as its Root Directory. Its
+`frontend/vercel.json` rewrites `/api/*` to the Render web service at
+`https://pagemark-2.onrender.com`, keeping browser API calls same-origin. Set
+`PUBLIC_ORIGIN=https://page-mark-mp3j.vercel.app`,
+`ALLOWED_ORIGINS=https://page-mark-mp3j.vercel.app` (plus any other required
+origins), and `COOKIE_SECURE=true` on the Render service, not in the Vite
+frontend. `render.env` is a local template; copy its values into Render's
+Environment settings. Attach persistent storage mounted at `/data`.
 
-The 4 MiB upload chunks fit Vercel Functions' default 4.5 MB request-body limit. When `VERCEL=1` and `DATA_DIR` is unset, the API uses `/tmp/pagemark` so it does not write into the read-only function bundle; this storage is temporary and isolated per function instance. This routing configuration is not, by itself, a complete Vercel runtime migration: Pagemark currently stores SQLite data and PDF/Markdown files on local disk, while a separate worker polls that same disk-backed database. Vercel Functions do not provide shared durable disk, and this config does not deploy a worker daemon or replace SQLite/files with managed storage and a queue. Tesseract is also installed only in the Docker image. Do not treat Vercel upload/conversion as production-ready until durable database/blob storage, background-job processing, and the OCR runtime are migrated and tested. Use `vercel dev` to verify service routing locally.
+The Render Docker image starts the API only. The worker is a separate process
+in `compose.yaml` and must also run with access to the same database and files
+for conversions to finish. A separate service with its own local disk will not
+share the API's SQLite database or uploaded files. Plan a shared-storage/queue
+design or run both processes together on a single persistent Render service.
 
 ## CI
 
-GitHub Actions runs formatting, lint, type checks, unit/integration tests, dependency/security audits, and a Docker build for pull requests targeting `main` or `dev` and for pushes to any branch. After all checks pass, pushes to `main` deploy to Vercel production; pushes to other branches deploy previews. Add the `VERCEL_TOKEN`, `VERCEL_ORG_ID`, and `VERCEL_PROJECT_ID` repository secrets in GitHub Actions before the deploy job can succeed. Disable Vercel's automatic Git deployments if using this workflow, to avoid duplicate deployments. CI must use local fixtures and no external vision providers; tests must not incur inference costs. Verify dependency license compatibility before release.
+GitHub Actions runs formatting, lint, type checks, unit/integration tests, dependency/security audits, and a Docker build for pull requests targeting `main` or `dev` and for pushes to any branch. After all checks pass, pushes to `main` deploy the Vercel frontend to production; pushes to other branches deploy previews. The deploy job runs from `frontend/`. Add the `VERCEL_TOKEN`, `VERCEL_ORG_ID`, and `VERCEL_PROJECT_ID` repository secrets in GitHub Actions before deployment can succeed. Disable Vercel's automatic Git deployments if using this workflow, to avoid duplicate deployments. CI must use local fixtures and no external vision providers; tests must not incur inference costs. Verify dependency license compatibility before release.
